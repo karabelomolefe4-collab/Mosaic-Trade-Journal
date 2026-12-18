@@ -4,7 +4,7 @@ Mosaic is a local-first trade journal. In a modern browser, open `index.html`; o
 
 ## Build the Windows installer
 
-Run `npm install` once, then `npm run dist`. The installer is written to `dist/Mosaic-Trade-Journal-Setup-1.1.0.exe`. To release an update, increment the version in `package.json`, rebuild, and run the new installer over the existing installation. Journal data stays in the app's local storage; export a CSV before updating as a backup. The installed app stores its journal separately from the browser version; import or export a CSV to move trades between them.
+Run `npm install` once, then `npm run dist`. The installer is written to `dist/Mosaic-Trade-Journal-Setup-1.2.0.exe`. To release an update, increment the version in `package.json`, rebuild, and run the new installer over the existing installation. Journal data stays in the app's local storage; export a CSV before updating as a backup. The installed app stores its journal separately from the browser version; import or export a CSV to move trades between them.
 
 ## CSV import
 
@@ -23,3 +23,21 @@ Net P&L is calculated as `(exit - entry) × quantity` for long trades and `(entr
 The dashboard groups the selected period's trades by setup and shows trade count, win rate, and net P&L. Select a setup in the summary to open the trade list filtered to that setup; the trade list also has a setup filter.
 
 The dashboard's focus on discovering patterns is informed by open-source journals such as [TradeNote](https://github.com/Eleven-Trading/TradeNote) and [tradingjournal](https://github.com/mransbro/tradingjournal). Mosaic's implementation is original and remains local-first.
+
+## Quant tab
+
+The **Quant** tab turns the journal into a small research desk. Everything is computed locally from your closed trades in the selected period (`quant.js`, unit-tested with `npm test`).
+
+- **Edge statistics:** expectancy per trade, payoff ratio, per-trade Sharpe and Sortino, recovery factor, and the Kelly fraction.
+- **Statistical edge:** a 95% confidence interval and t-statistic on average P&L per trade, plus how many trades you would need before the edge is distinguishable from luck. Fewer than 30 trades is flagged as a small sample.
+- **Monte Carlo:** 1,000 seeded bootstrap reshuffles of your trades, drawn as a percentile fan against your actual equity, with chance of profit and typical / bad-case drawdown.
+- **Drawdown:** underwater curve, current drawdown, and the longest stretch without a new equity high.
+- **Distribution and streaks:** P&L histogram, longest win/loss streaks, standard deviation.
+- **Segments:** expectancy by weekday, direction and symbol.
+- **R-multiples and SQN:** add the optional **Planned risk** (your stop-loss amount in $) to a trade, or a `risk` column in your CSV. Trades with a risk value contribute R-multiples and the System Quality Number.
+
+The Monte Carlo assumes trades are independent and that the future looks like your sample. It is a sanity check on variance, not a forecast.
+
+## GitHub builds
+
+`.github/workflows/build.yml` builds the Windows installer on every push to `main`, on pull requests and by hand (Actions tab, Run workflow). Download the installer from the run's **Artifacts**. Pushing a tag such as `v1.2.0` also attaches the installer to a GitHub Release.

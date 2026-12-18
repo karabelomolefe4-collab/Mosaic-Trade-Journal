@@ -105,8 +105,8 @@
     </table></div>`;
   }
 
-  function getPeriodTrades() {
-    const period = $("#period-select").value;
+  function getPeriodTrades(select = $("#period-select")) {
+    const period = select.value;
     if (period === "all") return [...state.trades];
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - Number(period));
@@ -239,6 +239,212 @@
     add("circle", { cx: x(points.length - 1), cy: y(points[points.length - 1]), r: 3, fill: "#c4a47b", stroke: "#191919", "stroke-width": 2 });
   }
 
+  /* ---------- Quant view ---------- */
+  const QUANT_COLORS = { accent: "#c4a47b", red: "#cf8580", green: "#a8b7a3", grid: "#383838", text: "#8a8a8a" };
+
+  function svgNode(parent, name, attrs) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+    Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, value));
+    parent.appendChild(element);
+    return element;
+  }
+
+  function svgMessage(svg, text) {
+    svg.innerHTML = "";
+    const [, , width, height] = svg.getAttribute("viewBox").split(" ").map(Number);
+    const label = svgNode(svg, "text", { x: width / 2, y: height / 2, "text-anchor": "middle", fill: QUANT_COLORS.text, "font-size": 11, "font-family": "Segoe UI, Arial, sans-serif" });
+    label.textContent = text;
+  }
+
+  function fmt(value, digits = 2) {
+    if (value === null || value === undefined || Number.isNaN(value)) return "—";
+    if (value === Infinity) return "∞";
+    return value.toFixed(digits);
+  }
+  const pct = (value, digits = 0) => value === null || value === undefined ? "—" : `${(value * 100).toFixed(digits)}%`;
+  const signedMoney = value => `${value > 0 ? "+" : ""}${money(value)}`;
+  const tone = value => value > 0 ? "positive" : value < 0 ? "negative" : "";
+
+  function quantStatCard(label, icon, value, foot, valueClass = "") {
+    return `<article class="stat-card"><div class="stat-top"><span>${label}</span><span class="stat-icon amber">${icon}</span></div>
+      <div class="stat-value ${valueClass}">${value}</div><div class="stat-foot">${foot}</div></article>`;
+  }
+
+  function miniStats(items) {
+    return items.map(([label, value, cls = ""]) => `<div><span>${label}</span><strong class="${cls}">${value}</strong></div>`).join("");
+  }
+
+  function chartFrame(svg, min, max, { left = 50, right = 512, top = 10, bottom = 206, ticks = 4 } = {}) {
+    svg.innerHTML = "";
+    const range = max - min || 1;
+    const y = value => bottom - (value - min) / range * (bottom - top);
+    for (let i = 0; i < ticks; i++) {
+      const gy = top + i * (bottom - top) / (ticks - 1);
+      svgNode(svg, "line", { x1: left, y1: gy, x2: right, y2: gy, stroke: QUANT_COLORS.grid, "stroke-width": 1 });
+      const label = svgNode(svg, "text", { x: left - 6, y: gy + 3, "text-anchor": "end", fill: QUANT_COLORS.text, "font-size": 9, "font-family": "Segoe UI, Arial, sans-serif" });
+      label.textContent = money(max - i * range / (ticks - 1));
+    }
+    if (min < 0 && max > 0) svgNode(svg, "line", { x1: left, y1: y(0), x2: right, y2: y(0), stroke: "#5a5a5a", "stroke-width": 1, "stroke-dasharray": "3 3" });
+    return { y, left, right, top, bottom };
+  }
+
+  function xLabels(svg, frame, n) {
+    [[frame.left, "start", "0"], [frame.right, "end", `${n} trades`]].forEach(([x, anchor, text]) => {
+      const label = svgNode(svg, "text", { x, y: frame.bottom + 15, "text-anchor": anchor, fill: QUANT_COLORS.text, "font-size": 9, "font-family": "Segoe UI, Arial, sans-serif" });
+      label.textContent = text;
+    });
+  }
+
+  function drawMonteCarlo(svg, quant) {
+    const mc = quant.monteCarlo;
+    if (!mc) { svgMessage(svg, "Monte Carlo needs at least 10 trades."); return; }
+    const n = quant.count;
+    const stride = Math.max(1, Math.ceil(quant.equity.length / 200));
+    const actual = quant.equity.map((value, index) => [index, value]).filter(([index]) => index % stride === 0 || index === n);
+    const all = [0, ...mc.bands.flatMap(b => [b.p5, b.p95]), ...actual.map(point => point[1])];
+    const frame = chartFrame(svg, Math.min(...all), Math.max(...all));
+    const x = step => frame.left + step / n * (frame.right - frame.left);
+    const bandPath = (lowKey, highKey) => {
+      const low = mc.bands.map(b => `${x(b.step)},${frame.y(b[lowKey])}`);
+      const high = [...mc.bands].reverse().map(b => `${x(b.step)},${frame.y(b[highKey])}`);
+      return `M ${x(0)},${frame.y(0)} L ${low.join(" L ")} L ${high.join(" L ")} L ${x(0)},${frame.y(0)} Z`;
+    };
+    svgNode(svg, "path", { d: bandPath("p5", "p95"), fill: QUANT_COLORS.accent, opacity: .12 });
+    svgNode(svg, "path", { d: bandPath("p25", "p75"), fill: QUANT_COLORS.accent, opacity: .24 });
+    svgNode(svg, "path", { d: `M ${x(0)},${frame.y(0)} L ${mc.bands.map(b => `${x(b.step)},${frame.y(b.p50)}`).join(" L ")}`, fill: "none", stroke: QUANT_COLORS.accent, "stroke-width": 1.5, "stroke-dasharray": "5 3" });
+    svgNode(svg, "path", { d: `M ${actual.map(([i, v]) => `${x(i)},${frame.y(v)}`).join(" L ")}`, fill: "none", stroke: "#f0f0f0", "stroke-width": 1.75, "stroke-linejoin": "round" });
+    xLabels(svg, frame, n);
+  }
+
+  function drawDrawdown(svg, quant) {
+    if (!quant.maxDrawdown) { svgMessage(svg, "No drawdown in this period."); return; }
+    const n = quant.count;
+    const stride = Math.max(1, Math.ceil(quant.drawdown.length / 300));
+    const points = quant.drawdown.map((value, index) => [index, value]).filter(([index]) => index % stride === 0 || index === n);
+    const frame = chartFrame(svg, -quant.maxDrawdown, 0);
+    const x = index => frame.left + index / Math.max(n, 1) * (frame.right - frame.left);
+    const line = points.map(([i, v]) => `${x(i)},${frame.y(v)}`).join(" L ");
+    svgNode(svg, "path", { d: `M ${x(0)},${frame.y(0)} L ${line} L ${x(n)},${frame.y(0)} Z`, fill: QUANT_COLORS.red, opacity: .22 });
+    svgNode(svg, "path", { d: `M ${line}`, fill: "none", stroke: QUANT_COLORS.red, "stroke-width": 1.5, "stroke-linejoin": "round" });
+    xLabels(svg, frame, n);
+  }
+
+  function drawHistogram(svg, quant) {
+    const bins = quant.histogram;
+    if (!bins.length) { svgMessage(svg, "No trades."); return; }
+    svg.innerHTML = "";
+    const left = 30, right = 512, top = 10, bottom = 160;
+    const min = bins[0].lo, max = bins[bins.length - 1].hi, span = max - min || 1;
+    const peak = Math.max(...bins.map(bin => bin.count));
+    const x = value => left + (value - min) / span * (right - left);
+    svgNode(svg, "line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: QUANT_COLORS.grid });
+    bins.forEach(bin => {
+      const height = bin.count / peak * (bottom - top);
+      const color = bin.hi <= 0 ? QUANT_COLORS.red : bin.lo >= 0 ? QUANT_COLORS.green : QUANT_COLORS.accent;
+      const rect = svgNode(svg, "rect", { x: x(bin.lo) + 1, y: bottom - height, width: Math.max(1, x(bin.hi) - x(bin.lo) - 2), height, fill: color, opacity: .8, rx: 2 });
+      const title = svgNode(rect, "title", {});
+      title.textContent = `${money(bin.lo)} to ${money(bin.hi)}: ${bin.count} ${bin.count === 1 ? "trade" : "trades"}`;
+    });
+    if (min < 0 && max > 0) svgNode(svg, "line", { x1: x(0), y1: top, x2: x(0), y2: bottom, stroke: "#8a8a8a", "stroke-dasharray": "3 3" });
+    [[left, "start", money(min)], [right, "end", money(max)]].forEach(([px, anchor, text]) => {
+      const label = svgNode(svg, "text", { x: px, y: bottom + 15, "text-anchor": anchor, fill: QUANT_COLORS.text, "font-size": 9, "font-family": "Segoe UI, Arial, sans-serif" });
+      label.textContent = text;
+    });
+    if (min < 0 && max > 0) {
+      const label = svgNode(svg, "text", { x: x(0), y: bottom + 15, "text-anchor": "middle", fill: QUANT_COLORS.text, "font-size": 9, "font-family": "Segoe UI, Arial, sans-serif" });
+      label.textContent = "$0";
+    }
+  }
+
+  function edgeMarkup(quant) {
+    const rows = [];
+    rows.push(["Average per trade", `<span class="${tone(quant.expectancy)}">${signedMoney(quant.expectancy)}</span>${quant.expectancyR !== null ? ` <small>· ${fmt(quant.expectancyR)}R</small>` : ""}`]);
+    rows.push(["95% confidence interval", quant.ci ? `${signedMoney(quant.ci[0])} to ${signedMoney(quant.ci[1])}` : "—"]);
+    rows.push(["t-statistic", quant.tStat === null ? "—" : fmt(quant.tStat)]);
+    rows.push(["p-value (approx.)", quant.pValue === null ? `needs ${window.MosaicQuant.MIN_SAMPLE}+ trades` : quant.pValue < 0.001 ? "< 0.001" : fmt(quant.pValue, 3)]);
+    rows.push(["Trades for 95% confidence", quant.requiredTrades === null ? "—" : `~${quant.requiredTrades.toLocaleString()} <small>(you have ${quant.count.toLocaleString()})</small>`]);
+    let verdict;
+    if (quant.smallSample) {
+      verdict = `Only ${quant.count} ${quant.count === 1 ? "trade" : "trades"} so far. That is too few to separate skill from luck, so treat every number here as provisional. Aim for 30 at the very least, and ideally 100+.`;
+    } else if (quant.ci && quant.ci[0] > 0) {
+      verdict = "The whole 95% interval sits above zero, so the data supports a genuinely positive edge, assuming your trades are roughly independent and the future resembles this sample.";
+    } else if (quant.ci && quant.ci[1] < 0) {
+      verdict = "The whole 95% interval sits below zero, which points to a negative expectancy. Review the segments below before trading this approach further.";
+    } else {
+      verdict = `The interval includes zero, so these results cannot yet be told apart from luck.${quant.requiredTrades ? ` At the current average and volatility you would need roughly ${quant.requiredTrades.toLocaleString()} trades to be 95% confident.` : ""}`;
+    }
+    return `<div class="quant-edge-rows">${rows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join("")}</div>
+      <p class="quant-verdict">${escapeHtml(verdict)}</p>`;
+  }
+
+  function segmentsMarkup(quant) {
+    const section = (title, groups, limit) => groups.length ? `<tr class="seg-head"><td colspan="5">${title}</td></tr>${groups.slice(0, limit).map(group => `<tr class="${group.count < 5 ? "thin" : ""}"${group.count < 5 ? ' title="Fewer than 5 trades"' : ""}>
+        <td>${escapeHtml(group.label)}</td><td>${group.count}</td><td>${pct(group.winRate)}</td>
+        <td class="pnl-cell ${tone(group.expectancy)}">${signedMoney(group.expectancy)}</td>
+        <td class="pnl-cell ${tone(group.net)}">${signedMoney(group.net)}</td></tr>`).join("")}` : "";
+    return `<div class="table-wrap quant-table-wrap"><table class="trade-table quant-table" aria-label="Performance by segment">
+      <thead><tr><th>SEGMENT</th><th>TRADES</th><th>WIN RATE</th><th>EXPECTANCY</th><th>NET P&amp;L</th></tr></thead>
+      <tbody>${section("BY WEEKDAY", quant.byWeekday, 7)}${section("BY DIRECTION", quant.bySide, 2)}${section("BY SYMBOL", quant.bySymbol, 8)}</tbody></table></div>
+      <div class="setup-performance-foot">Faded rows have fewer than 5 trades; small samples mislead easily. Trades only carry a date, so weekday is shown rather than hour.</div>`;
+  }
+
+  function updateQuant() {
+    const trades = getPeriodTrades($("#quant-period-select")).sort((a, b) => a.date.localeCompare(b.date));
+    const records = trades.map(trade => ({
+      date: trade.date, pnl: pnl(trade), risk: Number(trade.risk),
+      symbol: trade.symbol.toUpperCase(), side: trade.side, setup: trade.setup || ""
+    }));
+    const quant = window.MosaicQuant.analyze(records);
+    $("#quant-empty").classList.toggle("hidden", Boolean(quant));
+    $("#quant-body").classList.toggle("hidden", !quant);
+    if (!quant) return;
+
+    const noRisk = quant.rCount === 0;
+    const kellyText = quant.kelly === null ? "—" : quant.kelly <= 0 ? "No edge" : pct(quant.kelly, 1);
+    $("#quant-stats").innerHTML = [
+      quantStatCard("Expectancy / trade", "◎", signedMoney(quant.expectancy), quant.expectancyR !== null ? `${fmt(quant.expectancyR)}R per trade (${quant.rCount} with risk)` : "Average result per trade", tone(quant.expectancy)),
+      quantStatCard("Payoff ratio", "⇄", fmt(quant.payoff), "Average win ÷ average loss"),
+      quantStatCard("Sharpe (per trade)", "σ", fmt(quant.sharpePerTrade), "Mean ÷ standard deviation"),
+      quantStatCard("Sortino (per trade)", "↓", fmt(quant.sortinoPerTrade), "Penalises losing trades only"),
+      quantStatCard("Max drawdown", "▼", quant.maxDrawdown ? `-${money(quant.maxDrawdown)}` : "$0.00", `Longest wait for a new high: ${quant.longestDrawdownTrades} trades`, quant.maxDrawdown ? "negative" : ""),
+      quantStatCard("Recovery factor", "↺", fmt(quant.recoveryFactor), "Net P&amp;L ÷ max drawdown"),
+      quantStatCard("SQN", "Q", fmt(quant.sqn), noRisk ? "Add planned risk to trades to enable" : "System quality (R-multiples)"),
+      quantStatCard("Kelly fraction", "∿", kellyText, quant.kelly > 0 ? `Half-Kelly ${pct(quant.kelly / 2, 1)} · full Kelly is aggressive` : "Optimal bet size from win rate and payoff")
+    ].join("");
+
+    $("#quant-sample-badge").textContent = `${quant.count} ${quant.count === 1 ? "TRADE" : "TRADES"}${quant.smallSample ? " · SMALL SAMPLE" : ""}`;
+    $("#quant-edge").innerHTML = edgeMarkup(quant);
+
+    drawMonteCarlo($("#mc-chart"), quant);
+    const mc = quant.monteCarlo;
+    $("#mc-sub").textContent = mc ? `${mc.sims.toLocaleString()} reshuffles of your ${quant.count} trades` : "Resampled equity paths";
+    $("#mc-stats").innerHTML = mc ? miniStats([
+      ["Median outcome", signedMoney(mc.finalP50), tone(mc.finalP50)],
+      ["5th – 95th percentile", `${signedMoney(mc.finalP5)} to ${signedMoney(mc.finalP95)}`],
+      ["Chance of profit", pct(mc.probProfit)],
+      ["Typical max drawdown", `-${money(mc.drawdownP50)}`],
+      ["Bad-case drawdown (95th)", `-${money(mc.drawdownP95)}`, "negative"]
+    ]) : "";
+
+    drawDrawdown($("#dd-chart"), quant);
+    $("#dd-stats").innerHTML = miniStats([
+      ["Max drawdown", `-${money(quant.maxDrawdown)}`, quant.maxDrawdown ? "negative" : ""],
+      ["Current drawdown", quant.currentDrawdown ? `-${money(quant.currentDrawdown)}` : "At equity high"],
+      ["Trades since peak", String(quant.currentDrawdownTrades)],
+      ["Longest underwater", `${quant.longestDrawdownTrades} trades`]
+    ]);
+
+    drawHistogram($("#hist-chart"), quant);
+    const current = quant.streaks.currentSign === 0 ? "—" : `${quant.streaks.current} ${quant.streaks.currentSign > 0 ? "wins" : "losses"}`;
+    $("#streak-stats").innerHTML = miniStats([
+      ["Longest win streak", String(quant.streaks.maxWinStreak)],
+      ["Longest loss streak", String(quant.streaks.maxLossStreak)],
+      ["Current streak", current],
+      ["Std dev per trade", money(quant.stdev)]
+    ]);
+    $("#quant-segments").innerHTML = segmentsMarkup(quant);
+  }
+
   function updateTrades() {
     const query = $("#trade-search").value.trim().toLowerCase();
     const filter = $("#result-filter").value;
@@ -258,14 +464,17 @@
     updateDashboard();
     updateSetupFilter();
     updateTrades();
+    if (state.view === "quant") updateQuant();
   }
 
   function setView(view) {
     state.view = view;
     $("#overview-view").classList.toggle("hidden", view !== "overview");
     $("#trades-view").classList.toggle("hidden", view !== "trades");
-    $("#breadcrumb-current").textContent = view === "overview" ? "Overview" : "Trades";
+    $("#quant-view").classList.toggle("hidden", view !== "quant");
+    $("#breadcrumb-current").textContent = view === "overview" ? "Overview" : view === "quant" ? "Quant" : "Trades";
     $$(".nav-link").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+    if (view === "quant") updateQuant();
   }
 
   function openTradeDialog(trade) {
@@ -281,6 +490,7 @@
     $("#exit").value = trade ? trade.exit : "";
     $("#fees").value = trade ? trade.fees : "0";
     $("#pnl-override").value = trade && Number.isFinite(Number(trade.pnlOverride)) ? trade.pnlOverride : "";
+    $("#risk").value = trade && Number.isFinite(Number(trade.risk)) ? trade.risk : "";
     $("#setup").value = trade ? trade.setup || "" : "";
     $("#notes").value = trade ? trade.notes || "" : "";
     $("#form-error").textContent = "";
@@ -301,12 +511,14 @@
       exit: Number($("#exit").value),
       fees: Number($("#fees").value || 0),
       pnlOverride: $("#pnl-override").value.trim() === "" ? undefined : Number($("#pnl-override").value),
+      risk: $("#risk").value.trim() === "" ? undefined : Number($("#risk").value),
       setup: $("#setup").value.trim(),
       notes: $("#notes").value.trim()
     };
     if (!trade.symbol || trade.entry <= 0 || trade.exit <= 0 || trade.quantity <= 0 || trade.fees < 0 ||
-        (trade.pnlOverride !== undefined && !Number.isFinite(trade.pnlOverride))) {
-      $("#form-error").textContent = "Enter a symbol and positive prices and quantity; fees cannot be negative.";
+        (trade.pnlOverride !== undefined && !Number.isFinite(trade.pnlOverride)) ||
+        (trade.risk !== undefined && (!Number.isFinite(trade.risk) || trade.risk <= 0))) {
+      $("#form-error").textContent = "Enter a symbol and positive prices and quantity; fees cannot be negative and planned risk must be above zero.";
       return;
     }
     const index = state.trades.findIndex(item => item.id === trade.id);
@@ -371,6 +583,7 @@
     quantity: ["quantity", "qty", "size", "shares", "contracts", "volume", "units", "filled quantity", "filled qty"],
     fees: ["fees", "fee", "commission", "commissions", "costs", "commission fee", "comm fee", "commission usd"],
     pnlOverride: ["realized pnl", "realized pnl usd", "net pnl", "net pnl usd", "pnl", "pnl usd", "profit loss"],
+    risk: ["risk", "planned risk", "initial risk", "risk amount", "risk usd", "r risk", "stop risk"],
     setup: ["setup", "strategy", "tag", "pattern"],
     notes: ["notes", "note", "comment", "comments", "memo"]
   };
@@ -435,10 +648,12 @@
       if (mapping.pnlOverride >= 0 && get("pnlOverride") !== "") {
         trade.pnlOverride = numberFromCell(get("pnlOverride"));
       }
+      if (mapping.risk >= 0 && get("risk") !== "") trade.risk = numberFromCell(get("risk"));
       if (!trade.symbol || !trade.date || !trade.side || !Number.isFinite(trade.entry) || trade.entry <= 0 ||
           !Number.isFinite(trade.exit) || trade.exit <= 0 || !Number.isFinite(trade.quantity) || trade.quantity <= 0 ||
           !Number.isFinite(trade.fees) || trade.fees < 0 ||
-          (trade.pnlOverride !== undefined && !Number.isFinite(trade.pnlOverride))) {
+          (trade.pnlOverride !== undefined && !Number.isFinite(trade.pnlOverride)) ||
+          (trade.risk !== undefined && (!Number.isFinite(trade.risk) || trade.risk <= 0))) {
         issues.push(index + 2);
       } else accepted.push(trade);
     });
@@ -644,6 +859,7 @@
       ["quantity", "Quantity", true],
       ["fees", "Fees", false],
       ["pnlOverride", "Realized P&L", false],
+      ["risk", "Planned risk", false],
       ["setup", "Setup", false],
       ["notes", "Notes", false]
     ];
@@ -716,7 +932,7 @@
   }
 
   function downloadCsv() {
-    const headers = ["symbol", "date", "side", "entry", "exit", "quantity", "fees", "realized_pnl", "setup", "notes"];
+    const headers = ["symbol", "date", "side", "entry", "exit", "quantity", "fees", "realized_pnl", "setup", "notes", "risk"];
     const quote = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const content = [headers, ...state.trades.map(trade => headers.map(header =>
       header === "realized_pnl" ? trade.pnlOverride ?? "" : trade[header]
@@ -726,7 +942,7 @@
   }
 
   function downloadTemplate() {
-    const content = "symbol,date,side,entry,exit,quantity,fees,realized_pnl,setup,notes\r\nAAPL,2026-03-10,Long,210.25,214.80,10,1.25,,Breakout,Waited for confirmation";
+    const content = "symbol,date,side,entry,exit,quantity,fees,realized_pnl,setup,notes,risk\r\nAAPL,2026-03-10,Long,210.25,214.80,10,1.25,,Breakout,Waited for confirmation,22.50";
     downloadFile("mosaic-import-template.csv", content, "text/csv;charset=utf-8");
   }
 
@@ -774,6 +990,7 @@
   $("#export-button").addEventListener("click", downloadCsv);
   $("#trade-form").addEventListener("submit", saveTrade);
   $("#period-select").addEventListener("change", updateDashboard);
+  $("#quant-period-select").addEventListener("change", updateQuant);
   $("#trade-search").addEventListener("input", updateTrades);
   $("#result-filter").addEventListener("change", updateTrades);
   $("#setup-filter").addEventListener("change", updateTrades);

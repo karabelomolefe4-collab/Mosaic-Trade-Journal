@@ -19,6 +19,7 @@
         <nav class="primary-nav" aria-label="Main navigation">
           <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
           <button class="nav-link" data-view="trades"><span class="nav-icon">▤</span>Trades <span class="nav-count" id="nav-trade-count">0</span></button>
+          <button class="nav-link" data-view="quant"><span class="nav-icon">∑</span>Quant</button>
         </nav>
 
         <div class="sidebar-bottom">
@@ -163,6 +164,61 @@
           </section>
           <footer class="page-footer"><span>Trade journal</span><span>Stored locally in your browser</span></footer>
         </section>
+
+        <section class="page-view hidden" id="quant-view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">QUANT ANALYSIS</div>
+              <h1>Edge &amp; risk</h1>
+              <p class="page-subtitle">Is your edge real, how deep can drawdowns get, and where does the money come from?</p>
+            </div>
+            <label class="period-control">
+              <span class="sr-only">Filter quant period</span>
+              <select id="quant-period-select">
+                <option value="all">All time</option>
+                <option value="30">Last 30 days</option>
+                <option value="7">Last 7 days</option>
+              </select>
+              <span class="select-chevron">⌄</span>
+            </label>
+          </div>
+          <div id="quant-empty" class="panel quant-empty hidden"><strong>No trades in this period</strong><span>Log or import trades to see expectancy, drawdown and Monte Carlo analysis.</span></div>
+          <div id="quant-body">
+            <div class="stat-grid" id="quant-stats"></div>
+
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Statistical edge</h2><p>Is the average result per trade distinguishable from zero?</p></div><span class="chart-period" id="quant-sample-badge"></span></div>
+              <div id="quant-edge" class="quant-edge"></div>
+            </section>
+
+            <div class="quant-grid">
+              <section class="panel quant-panel">
+                <div class="panel-heading"><div><h2>Monte Carlo</h2><p id="mc-sub">Resampled equity paths</p></div><span class="chart-period">BOOTSTRAP</span></div>
+                <div class="chart-wrap quant-chart"><svg id="mc-chart" viewBox="0 0 520 230" role="img" aria-label="Monte Carlo equity fan chart"></svg></div>
+                <div class="chart-legend"><span class="legend-line"></span> Median <span class="legend-band"></span> 25–75% <span class="legend-band faint"></span> 5–95% <span class="legend-line actual"></span> Your actual equity</div>
+                <div id="mc-stats" class="quant-mini-stats"></div>
+              </section>
+              <section class="panel quant-panel">
+                <div class="panel-heading"><div><h2>Drawdown</h2><p>Distance below your equity peak</p></div><span class="chart-period">UNDERWATER</span></div>
+                <div class="chart-wrap quant-chart"><svg id="dd-chart" viewBox="0 0 520 230" role="img" aria-label="Drawdown chart"></svg></div>
+                <div id="dd-stats" class="quant-mini-stats"></div>
+              </section>
+            </div>
+
+            <div class="quant-grid">
+              <section class="panel quant-panel">
+                <div class="panel-heading"><div><h2>Return distribution</h2><p>How trade results are spread out</p></div></div>
+                <div class="chart-wrap quant-chart short"><svg id="hist-chart" viewBox="0 0 520 190" role="img" aria-label="Trade P&amp;L histogram"></svg></div>
+                <div id="streak-stats" class="quant-mini-stats"></div>
+              </section>
+              <section class="panel quant-panel">
+                <div class="panel-heading"><div><h2>Where the edge lives</h2><p>Expectancy per trade by segment</p></div></div>
+                <div id="quant-segments"></div>
+              </section>
+            </div>
+          </div>
+          <footer class="page-footer"><span>Quant analysis is descriptive, not a forecast</span><span>Based on closed trades in the selected period</span></footer>
+        </section>
       </main>
     </div>
 
@@ -182,6 +238,7 @@
           <label class="field"><span>Exit price <b>*</b></span><div class="input-affix"><span>$</span><input id="exit" name="exit" type="number" min="0.000001" step="any" required placeholder="0.00"></div></label>
           <label class="field"><span>Fees</span><div class="input-affix"><span>$</span><input id="fees" name="fees" type="number" min="0" step="any" value="0"></div></label>
           <label class="field"><span>Realized P&amp;L override</span><div class="input-affix"><span>$</span><input id="pnl-override" name="pnlOverride" type="number" step="any" placeholder="Optional"></div></label>
+          <label class="field"><span>Planned risk (optional)</span><div class="input-affix"><span>$</span><input id="risk" name="risk" type="number" min="0.000001" step="any" placeholder="Stop-loss amount"></div></label>
           <label class="field"><span>Setup / strategy</span><input id="setup" name="setup" maxlength="60" placeholder="e.g. Breakout"></label>
           <label class="field field-full"><span>Notes</span><textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="What did you notice? What would you do differently?"></textarea></label>
         </div>
@@ -209,6 +266,7 @@
       <div class="modal-actions import-actions"><button type="button" class="button button-quiet close-dialog">Cancel</button><button type="button" id="confirm-import" class="button button-primary" disabled>Import trades</button></div>
     </dialog>
     <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="quant.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
