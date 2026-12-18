@@ -1,0 +1,25 @@
+# Mosaic Trade Journal
+
+Mosaic is a local-first trade journal. In a modern browser, open `index.html`; or run `npm install` followed by `npm start` for the Windows desktop app. Trades stay in local browser/app storage and do not sync between devices. Use **Export CSV** regularly to keep a backup.
+
+## Build the Windows installer
+
+Run `npm install` once, then `npm run dist`. The installer is written to `dist/Mosaic-Trade-Journal-Setup-1.1.0.exe`. To release an update, increment the version in `package.json`, rebuild, and run the new installer over the existing installation. Journal data stays in the app's local storage; export a CSV before updating as a backup. The installed app stores its journal separately from the browser version; import or export a CSV to move trades between them.
+
+## CSV import
+
+Select multiple CSV files together or drop them into the import area. TradingView paper-trading exports are supported: Mosaic creates completed round trips from the Trade History export, merges overlapping snapshots by symbol and trade number, and skips related order, position, balance, and activity exports to avoid duplicate or misleading trades.
+
+For other brokers, import a CSV containing one completed trade per row. Mosaic matches common headers automatically; review the column mapping shown after selecting a file and choose the matching CSV columns if needed. Required trade fields are:
+
+`symbol`, `date`, `side`, `entry`, `exit`, `quantity`
+
+Optional columns are `fees`, `realized_pnl`, `setup`, and `notes`. Common alternatives such as `ticker`, `trade date`, `direction`, `entry price`, `exit price`, `shares`, and `commission` are recognized. If a header is different, select its matching column in the import dialog. Long/buy and short/sell are supported. Invalid rows are skipped and shown in the import preview. Download the sample CSV from the import dialog for a ready-to-fill template.
+
+Net P&L is calculated as `(exit - entry) × quantity` for long trades and `(entry - exit) × quantity` for short trades, minus fees.
+
+## Setup performance
+
+The dashboard groups the selected period's trades by setup and shows trade count, win rate, and net P&L. Select a setup in the summary to open the trade list filtered to that setup; the trade list also has a setup filter.
+
+The dashboard's focus on discovering patterns is informed by open-source journals such as [TradeNote](https://github.com/Eleven-Trading/TradeNote) and [tradingjournal](https://github.com/mransbro/tradingjournal). Mosaic's implementation is original and remains local-first.

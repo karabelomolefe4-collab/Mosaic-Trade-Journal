@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101010">
+    <title>Mosaic — Trade Journal</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Mosaic home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="brand-name">mosaic<span>trade journal</span></span>
+        </a>
+
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
+          <button class="nav-link" data-view="trades"><span class="nav-icon">▤</span>Trades <span class="nav-count" id="nav-trade-count">0</span></button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="local-card">
+            <div><strong>Your data stays yours</strong><small>Saved on this device only</small></div>
+          </div>
+          <div class="profile">
+            <div class="avatar">M</div>
+            <div class="profile-copy"><strong>My journal</strong><small>Personal workspace</small></div>
+            <span class="profile-menu" aria-hidden="true">···</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="breadcrumb-current">Overview</strong></div>
+          <div class="top-actions">
+            <span class="today-label" id="today-label"></span>
+            <button class="button button-quiet" id="import-button"><span class="button-icon">↥</span> Import CSV</button>
+            <button class="button button-primary" id="new-trade-button"><span class="plus">+</span> Log a trade</button>
+          </div>
+        </header>
+
+        <section class="page-view" id="overview-view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">TRADING JOURNAL</div>
+              <h1>Performance overview</h1>
+              <p class="page-subtitle">A clear view of your decisions, patterns, and progress.</p>
+            </div>
+            <label class="period-control">
+              <span class="sr-only">Filter dashboard period</span>
+              <select id="period-select">
+                <option value="all">All time</option>
+                <option value="30">Last 30 days</option>
+                <option value="7">Last 7 days</option>
+              </select>
+              <span class="select-chevron">⌄</span>
+            </label>
+          </div>
+
+          <div class="stat-grid">
+            <article class="stat-card">
+              <div class="stat-top"><span>Net P&amp;L</span><span class="stat-icon mint">↗</span></div>
+              <div class="stat-value" id="stat-pnl">$0.00</div>
+              <div class="stat-foot" id="stat-pnl-foot">After fees</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>Win rate</span><span class="stat-icon blue">◒</span></div>
+              <div class="stat-value" id="stat-win-rate">0%</div>
+              <div class="stat-foot" id="stat-win-foot">0 wins · 0 losses</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>Closed trades</span><span class="stat-icon violet">▤</span></div>
+              <div class="stat-value" id="stat-trades">0</div>
+              <div class="stat-foot">In selected period</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>Profit factor</span><span class="stat-icon amber">✳</span></div>
+              <div class="stat-value" id="stat-factor">—</div>
+              <div class="stat-foot">Gross wins ÷ gross losses</div>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="panel performance-panel">
+              <div class="panel-heading">
+                <div><h2>Equity curve</h2><p>Cumulative realized P&amp;L</p></div>
+                <span class="chart-period" id="chart-period-label">ALL TIME</span>
+              </div>
+              <div class="chart-wrap" id="chart-wrap">
+                <svg id="equity-chart" viewBox="0 0 760 250" role="img" aria-label="Cumulative profit and loss chart"></svg>
+                <div class="chart-empty" id="chart-empty">
+                  <span class="empty-chart-icon">⌁</span>
+                  <strong>Your progress will show here</strong>
+                  <span>Log a trade or import a CSV to build your equity curve.</span>
+                </div>
+              </div>
+              <div class="chart-legend"><span class="legend-line"></span> Cumulative P&amp;L <span class="legend-note">Based on closed trades</span></div>
+            </section>
+
+            <section class="panel breakdown-panel">
+              <div class="panel-heading">
+                <div><h2>Trade breakdown</h2><p>Results at a glance</p></div>
+                <span class="breakdown-symbol">◎</span>
+              </div>
+              <div class="breakdown-list">
+                <div class="breakdown-row"><span>Average winner</span><strong class="positive" id="avg-win">$0.00</strong></div>
+                <div class="breakdown-row"><span>Average loser</span><strong class="negative" id="avg-loss">$0.00</strong></div>
+                <div class="breakdown-row"><span>Largest winner</span><strong id="best-trade">$0.00</strong></div>
+                <div class="breakdown-row"><span>Largest loser</span><strong id="worst-trade">$0.00</strong></div>
+              </div>
+              <div class="insight-box">
+                <span class="insight-spark">✦</span>
+                <p id="insight-copy">Every good trading habit starts with an honest record. Add your first trade to get going.</p>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel setup-performance-panel">
+            <div class="panel-heading setup-performance-heading">
+              <div><h2>Performance by setup</h2><p>Compare the results of your strategies in this period.</p></div>
+              <span class="chart-period" id="setup-period-label">ALL TIME</span>
+            </div>
+            <div id="setup-performance-content"></div>
+            <div class="setup-performance-foot">Select a setup to filter it in trade history. Trades without a setup are grouped as Unspecified.</div>
+          </section>
+
+          <section class="panel recent-panel">
+            <div class="panel-heading recent-heading">
+              <div><h2>Recent trades</h2><p>Your latest closed positions</p></div>
+              <button class="text-button" data-view="trades">View all trades <span>→</span></button>
+            </div>
+            <div id="recent-trades-content"></div>
+          </section>
+          <footer class="page-footer"><span>Trade journal</span><span>Stored locally in your browser</span></footer>
+        </section>
+
+        <section class="page-view hidden" id="trades-view">
+          <div class="page-heading trades-heading">
+            <div>
+              <div class="eyebrow">TRADE HISTORY</div>
+              <h1>Trades</h1>
+              <p class="page-subtitle">Review every position and the thinking behind it.</p>
+            </div>
+            <div class="heading-actions">
+              <button class="button button-quiet" id="export-button"><span class="button-icon">↧</span> Export CSV</button>
+              <button class="button button-primary" id="new-trade-button-secondary"><span class="plus">+</span> Log a trade</button>
+            </div>
+          </div>
+          <section class="panel trades-panel">
+            <div class="table-toolbar">
+              <div class="trade-total"><strong id="trade-total">All trades</strong><span id="trade-total-count">0 trades</span></div>
+              <div class="table-tools">
+                <label class="search-box"><span aria-hidden="true">⌕</span><input id="trade-search" type="search" placeholder="Search symbol or setup" aria-label="Search trades"></label>
+                <label class="filter-control"><span class="sr-only">Filter by result</span><select id="result-filter"><option value="all">All results</option><option value="win">Winners</option><option value="loss">Losers</option><option value="breakeven">Breakeven</option></select></label>
+                <label class="filter-control"><span class="sr-only">Filter by setup</span><select id="setup-filter"><option value="">All setups</option></select></label>
+              </div>
+            </div>
+            <div id="all-trades-content"></div>
+          </section>
+          <footer class="page-footer"><span>Trade journal</span><span>Stored locally in your browser</span></footer>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="trade-dialog" class="modal">
+      <form id="trade-form" method="dialog">
+        <div class="modal-heading">
+          <div><div class="eyebrow">TRADE DETAILS</div><h2 id="trade-modal-title">Log a trade</h2></div>
+          <button type="button" class="icon-button close-dialog" aria-label="Close dialog">×</button>
+        </div>
+        <input type="hidden" id="trade-id">
+        <div class="form-grid">
+          <label class="field"><span>Symbol <b>*</b></span><input id="symbol" name="symbol" required maxlength="20" placeholder="e.g. AAPL"></label>
+          <label class="field"><span>Trade date <b>*</b></span><input id="trade-date" name="date" type="date" required></label>
+          <label class="field"><span>Direction <b>*</b></span><select id="side" name="side"><option value="Long">Long</option><option value="Short">Short</option></select></label>
+          <label class="field"><span>Quantity <b>*</b></span><input id="quantity" name="quantity" type="number" min="0.000001" step="any" required placeholder="0"></label>
+          <label class="field"><span>Entry price <b>*</b></span><div class="input-affix"><span>$</span><input id="entry" name="entry" type="number" min="0.000001" step="any" required placeholder="0.00"></div></label>
+          <label class="field"><span>Exit price <b>*</b></span><div class="input-affix"><span>$</span><input id="exit" name="exit" type="number" min="0.000001" step="any" required placeholder="0.00"></div></label>
+          <label class="field"><span>Fees</span><div class="input-affix"><span>$</span><input id="fees" name="fees" type="number" min="0" step="any" value="0"></div></label>
+          <label class="field"><span>Realized P&amp;L override</span><div class="input-affix"><span>$</span><input id="pnl-override" name="pnlOverride" type="number" step="any" placeholder="Optional"></div></label>
+          <label class="field"><span>Setup / strategy</span><input id="setup" name="setup" maxlength="60" placeholder="e.g. Breakout"></label>
+          <label class="field field-full"><span>Notes</span><textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="What did you notice? What would you do differently?"></textarea></label>
+        </div>
+        <div class="form-error" id="form-error" role="alert"></div>
+        <div class="modal-actions"><button type="button" class="button button-quiet close-dialog">Cancel</button><button type="submit" class="button button-primary">Save trade</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="import-dialog" class="modal import-modal">
+      <div class="modal-heading">
+        <div><div class="eyebrow">IMPORT</div><h2>Import trades</h2></div>
+        <button type="button" class="icon-button close-dialog" aria-label="Close dialog">×</button>
+      </div>
+      <p class="modal-intro">Select your CSV exports together. Mosaic builds trades from <strong>Trade History</strong>; matching copies are deduplicated. Order, position, balance, and activity exports are skipped because they are not completed-trade records.</p>
+      <label class="csv-dropzone" id="csv-dropzone" for="csv-file">
+        <input id="csv-file" type="file" accept=".csv,text/csv" multiple aria-label="Choose CSV files">
+        <span class="upload-mark">↥</span>
+        <strong>Choose CSV files</strong>
+        <span>or drop a batch here · up to 5 MB per file</span>
+      </label>
+      <div class="csv-template"><span>Need a starting point?</span><button class="text-button" id="template-button">Download sample CSV <span>↧</span></button></div>
+      <div id="import-feedback" aria-live="polite"></div>
+      <div id="import-mapping" class="hidden"></div>
+      <div id="import-preview" class="hidden"></div>
+      <div class="modal-actions import-actions"><button type="button" class="button button-quiet close-dialog">Cancel</button><button type="button" id="confirm-import" class="button button-primary" disabled>Import trades</button></div>
+    </dialog>
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
