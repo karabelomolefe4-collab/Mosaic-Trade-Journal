@@ -1,10 +1,14 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "mosaic.trade-journal.v1";
+  const LEGACY_KEY = "mosaic.trade-journal.v1";
+  const storageKey = () => (window.MosaicAccounts ? window.MosaicAccounts.tradesKey() : LEGACY_KEY);
   const MAX_CSV_BYTES = 5 * 1024 * 1024;
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const hooks = {};
+  const viewHooks = {};
+  const VIEW_TITLES = { overview: "Overview", trades: "Trades", quant: "Quant", calendar: "Calendar", playbook: "Playbook", market: "Market" };
   const state = {
     trades: loadTrades(),
     importRows: [],
@@ -16,7 +20,7 @@
 
   function loadTrades() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      const saved = JSON.parse(localStorage.getItem(storageKey()) || "[]");
       return Array.isArray(saved) ? saved.filter(isValidTrade) : [];
     } catch (error) {
       console.error("Could not read the saved journal.", error);
@@ -33,7 +37,7 @@
 
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades));
+      localStorage.setItem(storageKey(), JSON.stringify(state.trades));
     } catch (error) {
       console.error("Could not save the journal to this browser.", error);
       showToast("Could not save. Check available browser storage.");
@@ -86,7 +90,7 @@
       <td>${Number(trade.quantity).toLocaleString()}</td>
       <td class="setup-cell">${escapeHtml(trade.setup || "—")}</td>
       <td class="pnl-cell ${result > 0 ? "positive" : result < 0 ? "negative" : ""}">${result > 0 ? "+" : ""}${money(result)}</td>
-      ${actions ? `<td><div class="row-actions"><button class="row-action" data-action="edit" data-id="${escapeHtml(trade.id)}" aria-label="Edit ${escapeHtml(trade.symbol)} trade">Edit</button><button class="row-action" data-action="delete" data-id="${escapeHtml(trade.id)}" aria-label="Delete ${escapeHtml(trade.symbol)} trade">Delete</button></div></td>` : ""}
+      ${actions ? `<td><div class="row-actions"><button class="row-action" data-action="review" data-id="${escapeHtml(trade.id)}" aria-label="Review ${escapeHtml(trade.symbol)} trade">Review</button><button class="row-action" data-action="edit" data-id="${escapeHtml(trade.id)}" aria-label="Edit ${escapeHtml(trade.symbol)} trade">Edit</button><button class="row-action" data-action="delete" data-id="${escapeHtml(trade.id)}" aria-label="Delete ${escapeHtml(trade.symbol)} trade">Delete</button></div></td>` : ""}
     </tr>`;
   }
 
@@ -240,7 +244,12 @@
   }
 
   /* ---------- Quant view ---------- */
-  const QUANT_COLORS = { accent: "#c4a47b", red: "#cf8580", green: "#a8b7a3", grid: "#383838", text: "#8a8a8a" };
+  let QUANT_COLORS = {};
+  function readChartColors() {
+    const style = getComputedStyle(document.documentElement);
+    const read = name => style.getPropertyValue(name).trim();
+    return { accent: read("--chart-accent"), red: read("--chart-red"), green: read("--chart-green"), grid: read("--chart-grid"), text: read("--chart-text"), ink: read("--chart-ink"), axis: read("--chart-axis") };
+  }
 
   function svgNode(parent, name, attrs) {
     const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -284,7 +293,7 @@
       const label = svgNode(svg, "text", { x: left - 6, y: gy + 3, "text-anchor": "end", fill: QUANT_COLORS.text, "font-size": 9, "font-family": "Segoe UI, Arial, sans-serif" });
       label.textContent = money(max - i * range / (ticks - 1));
     }
-    if (min < 0 && max > 0) svgNode(svg, "line", { x1: left, y1: y(0), x2: right, y2: y(0), stroke: "#5a5a5a", "stroke-width": 1, "stroke-dasharray": "3 3" });
+    if (min < 0 && max > 0) svgNode(svg, "line", { x1: left, y1: y(0), x2: right, y2: y(0), stroke: QUANT_COLORS.axis, "stroke-width": 1, "stroke-dasharray": "3 3" });
     return { y, left, right, top, bottom };
   }
 
@@ -312,7 +321,7 @@
     svgNode(svg, "path", { d: bandPath("p5", "p95"), fill: QUANT_COLORS.accent, opacity: .12 });
     svgNode(svg, "path", { d: bandPath("p25", "p75"), fill: QUANT_COLORS.accent, opacity: .24 });
     svgNode(svg, "path", { d: `M ${x(0)},${frame.y(0)} L ${mc.bands.map(b => `${x(b.step)},${frame.y(b.p50)}`).join(" L ")}`, fill: "none", stroke: QUANT_COLORS.accent, "stroke-width": 1.5, "stroke-dasharray": "5 3" });
-    svgNode(svg, "path", { d: `M ${actual.map(([i, v]) => `${x(i)},${frame.y(v)}`).join(" L ")}`, fill: "none", stroke: "#f0f0f0", "stroke-width": 1.75, "stroke-linejoin": "round" });
+    svgNode(svg, "path", { d: `M ${actual.map(([i, v]) => `${x(i)},${frame.y(v)}`).join(" L ")}`, fill: "none", stroke: QUANT_COLORS.ink, "stroke-width": 1.75, "stroke-linejoin": "round" });
     xLabels(svg, frame, n);
   }
 
@@ -345,7 +354,7 @@
       const title = svgNode(rect, "title", {});
       title.textContent = `${money(bin.lo)} to ${money(bin.hi)}: ${bin.count} ${bin.count === 1 ? "trade" : "trades"}`;
     });
-    if (min < 0 && max > 0) svgNode(svg, "line", { x1: x(0), y1: top, x2: x(0), y2: bottom, stroke: "#8a8a8a", "stroke-dasharray": "3 3" });
+    if (min < 0 && max > 0) svgNode(svg, "line", { x1: x(0), y1: top, x2: x(0), y2: bottom, stroke: QUANT_COLORS.text, "stroke-dasharray": "3 3" });
     [[left, "start", money(min)], [right, "end", money(max)]].forEach(([px, anchor, text]) => {
       const label = svgNode(svg, "text", { x: px, y: bottom + 15, "text-anchor": anchor, fill: QUANT_COLORS.text, "font-size": 9, "font-family": "Segoe UI, Arial, sans-serif" });
       label.textContent = text;
@@ -389,6 +398,7 @@
   }
 
   function updateQuant() {
+    QUANT_COLORS = readChartColors();
     const trades = getPeriodTrades($("#quant-period-select")).sort((a, b) => a.date.localeCompare(b.date));
     const records = trades.map(trade => ({
       date: trade.date, pnl: pnl(trade), risk: Number(trade.risk),
@@ -464,17 +474,15 @@
     updateDashboard();
     updateSetupFilter();
     updateTrades();
-    if (state.view === "quant") updateQuant();
+    if (viewHooks[state.view]) viewHooks[state.view]();
   }
 
   function setView(view) {
     state.view = view;
-    $("#overview-view").classList.toggle("hidden", view !== "overview");
-    $("#trades-view").classList.toggle("hidden", view !== "trades");
-    $("#quant-view").classList.toggle("hidden", view !== "quant");
-    $("#breadcrumb-current").textContent = view === "overview" ? "Overview" : view === "quant" ? "Quant" : "Trades";
+    $$(".page-view").forEach(section => section.classList.toggle("hidden", section.id !== `${view}-view`));
+    $("#breadcrumb-current").textContent = VIEW_TITLES[view] || view;
     $$(".nav-link").forEach(button => button.classList.toggle("active", button.dataset.view === view));
-    if (view === "quant") updateQuant();
+    if (viewHooks[view]) viewHooks[view]();
   }
 
   function openTradeDialog(trade) {
@@ -494,6 +502,7 @@
     $("#setup").value = trade ? trade.setup || "" : "";
     $("#notes").value = trade ? trade.notes || "" : "";
     $("#form-error").textContent = "";
+    if (hooks.tradeOpen) hooks.tradeOpen(trade);
     $("#trade-dialog").showModal();
   }
 
@@ -522,7 +531,8 @@
       return;
     }
     const index = state.trades.findIndex(item => item.id === trade.id);
-    if (index >= 0) state.trades[index] = trade;
+    Object.assign(trade, hooks.tradeCollect ? hooks.tradeCollect() : {});
+    if (index >= 0) state.trades[index] = { ...state.trades[index], ...trade };
     else state.trades.push(trade);
     if (!persist()) return;
     $("#trade-dialog").close();
@@ -938,7 +948,9 @@
       header === "realized_pnl" ? trade.pnlOverride ?? "" : trade[header]
     ))]
       .map(row => row.map(quote).join(",")).join("\r\n");
-    downloadFile("mosaic-trades.csv", content, "text/csv;charset=utf-8");
+    const account = window.MosaicAccounts ? window.MosaicAccounts.active().name : "";
+    const slug = account.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    downloadFile(slug && slug !== "main-account" ? `mosaic-trades-${slug}.csv` : "mosaic-trades.csv", content, "text/csv;charset=utf-8");
   }
 
   function downloadTemplate() {
@@ -1020,10 +1032,31 @@
     const action = event.target.closest("[data-action]");
     if (!action) return;
     if (action.dataset.action === "delete") deleteTrade(action.dataset.id);
+    if (action.dataset.action === "review") {
+      const trade = state.trades.find(item => item.id === action.dataset.id);
+      if (trade && hooks.review) hooks.review(trade);
+    }
     if (action.dataset.action === "edit") {
       const trade = state.trades.find(item => item.id === action.dataset.id);
       if (trade) openTradeDialog(trade);
     }
   });
+  // Called after the active account changes: load that account's trades and redraw everything.
+  function reloadTrades() {
+    state.trades = loadTrades();
+    state.importRows = []; state.csvRows = []; state.csvHeaders = []; state.csvMapping = {};
+    render();
+    document.dispatchEvent(new CustomEvent("mosaic-account"));
+  }
+
+  function clearTrades() {
+    state.trades = [];
+    const saved = persist();
+    render();
+    return saved;
+  }
+
+  viewHooks.quant = updateQuant;
+  window.MosaicApp = { state, hooks, viewHooks, pnl, money, escapeHtml, shortDate, $, $$, persist, render, setView, reloadTrades, showToast, tableMarkup, downloadCsv, clearTrades, isValidTrade };
   render();
 })();

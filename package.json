@@ -1,13 +1,13 @@
 {
   "name": "mosaic-trade-journal",
-  "version": "1.2.0",
+  "version": "1.4.1",
   "private": true,
   "description": "A local-first trade journal for Windows",
   "main": "desktop.cjs",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
-    "test": "node test/quant.test.js"
+    "test": "node test/quant.test.js && node test/market.test.js && node test/calendar-playbook.test.js && node test/accounts.test.js"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -32,9 +32,17 @@
       "files": [
         "index.html",
         "styles.css",
+        "accounts.js",
         "quant.js",
         "app.js",
+        "tools.js",
+        "insights.js",
+        "playbook.js",
+        "calendar.js",
+        "market.js",
+        "theme.js",
         "desktop.cjs",
+        "preload.cjs",
         "package.json"
       ]
     },

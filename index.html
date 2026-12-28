@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101010">
     <title>Mosaic — Trade Journal</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
     <link rel="stylesheet" href="styles.css">
+    <script src="theme.js"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -15,20 +17,32 @@
           <span class="brand-name">mosaic<span>trade journal</span></span>
         </a>
 
+        <div class="account-switch">
+          <div class="workspace-label">TRADING ACCOUNT</div>
+          <div class="account-row">
+            <select id="account-select" aria-label="Trading account"></select>
+            <button type="button" class="icon-button" id="account-manage" aria-label="Manage accounts" title="Manage accounts">⚙</button>
+          </div>
+        </div>
+
         <div class="workspace-label">WORKSPACE</div>
         <nav class="primary-nav" aria-label="Main navigation">
           <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
           <button class="nav-link" data-view="trades"><span class="nav-icon">▤</span>Trades <span class="nav-count" id="nav-trade-count">0</span></button>
           <button class="nav-link" data-view="quant"><span class="nav-icon">∑</span>Quant</button>
+          <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
+          <button class="nav-link" data-view="playbook"><span class="nav-icon">✓</span>Playbook</button>
+          <button class="nav-link" data-view="market"><span class="nav-icon">◉</span>Market</button>
         </nav>
 
         <div class="sidebar-bottom">
+          <button type="button" class="button button-quiet sidebar-clear" id="clear-journal-button"><span class="button-icon">⌫</span> Clear journal</button>
           <div class="local-card">
             <div><strong>Your data stays yours</strong><small>Saved on this device only</small></div>
           </div>
           <div class="profile">
             <div class="avatar">M</div>
-            <div class="profile-copy"><strong>My journal</strong><small>Personal workspace</small></div>
+            <div class="profile-copy"><strong id="profile-name">My journal</strong><small>Trading account</small></div>
             <span class="profile-menu" aria-hidden="true">···</span>
           </div>
         </div>
@@ -39,6 +53,7 @@
           <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="breadcrumb-current">Overview</strong></div>
           <div class="top-actions">
             <span class="today-label" id="today-label"></span>
+            <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">☀</button>
             <button class="button button-quiet" id="import-button"><span class="button-icon">↥</span> Import CSV</button>
             <button class="button button-primary" id="new-trade-button"><span class="plus">+</span> Log a trade</button>
           </div>
@@ -216,8 +231,125 @@
                 <div id="quant-segments"></div>
               </section>
             </div>
+
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Market context</h2><p>How your results change with trend, volatility and volume</p></div><button type="button" class="button button-quiet" id="quant-context-run">Analyse with market data</button></div>
+              <p class="quant-context-status" id="quant-context-status">Press the button to match your trades with price data.</p>
+              <div id="quant-context-out"></div>
+            </section>
           </div>
           <footer class="page-footer"><span>Quant analysis is descriptive, not a forecast</span><span>Based on closed trades in the selected period</span></footer>
+        </section>
+
+        <section class="page-view hidden" id="calendar-view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">TRADING CALENDAR</div>
+              <h1>Day by day</h1>
+              <p class="page-subtitle">Every day you traded, with what it made or cost you. Click a day to see its trades.</p>
+            </div>
+            <div class="cal-nav">
+              <button type="button" class="icon-button" id="cal-prev" aria-label="Previous month">‹</button>
+              <strong id="cal-month-label"></strong>
+              <button type="button" class="icon-button" id="cal-next" aria-label="Next month">›</button>
+              <button type="button" class="button button-quiet" id="cal-today">Today</button>
+            </div>
+          </div>
+          <div class="stat-grid" id="cal-stats"></div>
+          <section class="panel cal-panel"><div class="cal-grid" id="cal-grid"></div></section>
+          <section class="panel quant-panel hidden" id="cal-detail"></section>
+          <footer class="page-footer"><span>Green days made money, red days lost it</span><span>Brighter colour means a bigger day</span></footer>
+        </section>
+
+        <section class="page-view hidden" id="playbook-view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">PLAYBOOK</div>
+              <h1>Plan, rules &amp; discipline</h1>
+              <p class="page-subtitle">Write your plan down, set the checks to pass before every trade, and see what following them is worth.</p>
+            </div>
+          </div>
+          <div class="quant-grid">
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Strategy notes</h2><p>Entries, exits, markets, sessions, what you will not trade</p></div><span class="chart-period" id="pb-strategy-status"></span></div>
+              <label class="sr-only" for="pb-strategy">Strategy notes</label>
+              <textarea id="pb-strategy" class="pb-textarea" maxlength="8000" placeholder="e.g. I trade EURUSD and XAUUSD in the London session. Long only when price is above a rising SMA 20..."></textarea>
+            </section>
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Pre-trade rules</h2><p>These appear as a checklist when you log a trade. Starter rules are examples; edit them.</p></div></div>
+              <div id="pb-rules" class="pb-rules"></div>
+              <div class="pb-add"><label class="sr-only" for="pb-rule-input">New rule</label><input id="pb-rule-input" maxlength="140" placeholder="Add a rule, e.g. Risk no more than 1% per trade"><button type="button" class="button button-primary" id="pb-rule-add">Add</button></div>
+            </section>
+          </div>
+          <section class="panel quant-panel">
+            <div class="panel-heading"><div><h2>Discipline report</h2><p>Results when you followed your rules versus when you broke one</p></div></div>
+            <div class="stat-grid pb-stats" id="pb-adherence-stats"></div>
+            <p class="quant-verdict" id="pb-verdict"></p>
+            <div class="table-wrap quant-table-wrap" id="pb-adherence-table"></div>
+          </section>
+          <div class="quant-grid">
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Mental notes</h2><p>How you felt, what you noticed, lessons to remember</p></div></div>
+              <div class="pb-add"><label class="sr-only" for="pb-note-input">New mental note</label><input id="pb-note-input" maxlength="1000" placeholder="Write a note"><button type="button" class="button button-primary" id="pb-note-add">Save</button></div>
+              <div id="pb-notes" class="pb-notes"></div>
+            </section>
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Risk &amp; chart settings</h2><p>Used by trade reviews, charts and the market context table</p></div></div>
+              <div class="form-grid pb-settings">
+                <label class="field"><span>Account size (this account)</span><div class="input-affix"><span>$</span><input id="set-account" type="number" min="0" step="any" placeholder="Optional"></div></label>
+                <label class="field"><span>Max risk per trade (%)</span><input id="set-maxrisk" type="number" min="0.1" max="100" step="any"></label>
+                <label class="field"><span>Fast SMA period</span><input id="set-sma-fast" type="number" min="2" max="400" step="1"></label>
+                <label class="field"><span>Slow SMA period</span><input id="set-sma-slow" type="number" min="2" max="400" step="1"></label>
+                <label class="field"><span>ATR period</span><input id="set-atr" type="number" min="2" max="100" step="1"></label>
+              </div>
+            </section>
+          </div>
+          <footer class="page-footer"><span>Saved on this device only</span><span>Rule checks are recorded per trade</span></footer>
+        </section>
+
+        <section class="page-view hidden" id="market-view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">MARKET INSIGHTS</div>
+              <h1>News &amp; events that can move your trades</h1>
+              <p class="page-subtitle" id="mk-mycur"></p>
+            </div>
+            <div class="mk-actions"><span class="chart-period" id="mk-status"></span><button type="button" class="button button-quiet" id="mk-refresh">Refresh</button></div>
+          </div>
+          <section class="panel quant-panel hidden" id="mk-errors-wrap"><ul class="mk-errors" id="mk-errors"></ul></section>
+          <section class="panel quant-panel">
+            <div class="panel-heading"><div><h2>Watch next</h2><p>Scheduled events ranked by how likely they are to move markets you trade</p></div></div>
+            <div class="mk-watch-grid" id="mk-watch"></div>
+            <details class="mk-how"><summary>How the ranking works</summary><p>Each event starts from the calendar's impact rating (high, medium, low), gets a boost for well-known movers such as jobs, inflation, rate decisions and central-bank speeches, a 1.5× boost when its currency appears in pairs you have traded, and a boost when it is due within 24 hours. Past events fade. Headlines are scored the same way from keywords. This is a heuristic to focus your attention, not a prediction or financial advice.</p></details>
+          </section>
+          <div class="quant-grid mk-grid">
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Economic calendar</h2><p>Times in your local time zone · ★ marks your currencies</p></div>
+                <div class="mk-filters"><label class="sr-only" for="mk-impact">Impact</label><select id="mk-impact"><option value="high">High only</option><option value="medium" selected>High + medium</option><option value="all">All impacts</option></select>
+                <label class="sr-only" for="mk-scope">Currencies</label><select id="mk-scope"><option value="all" selected>All currencies</option><option value="mine">My currencies</option></select></div></div>
+              <div class="table-wrap quant-table-wrap mk-scroll" id="mk-calendar"></div>
+            </section>
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Headlines</h2><p>Merged from your news feeds</p></div>
+                <div class="mk-filters"><label class="sr-only" for="mk-news-filter">Headline filter</label><select id="mk-news-filter"><option value="all">All headlines</option><option value="movers" selected>Likely movers</option><option value="mine">My currencies</option></select></div></div>
+              <div class="mk-news mk-scroll" id="mk-news"></div>
+              <details class="mk-how"><summary>News sources</summary>
+                <p>One https feed address per line. Feeds can change or block requests; failed ones are listed at the top of this page.</p>
+                <textarea id="mk-feeds-text" class="pb-textarea mk-feeds" spellcheck="false"></textarea>
+                <button type="button" class="button button-quiet" id="mk-feeds-save">Save sources &amp; refresh</button></details>
+            </section>
+          </div>
+          <section class="panel quant-panel">
+            <div class="panel-heading"><div><h2>Chart lab</h2><p>Price with SMA, volume and volatility (ATR) · your trades are marked</p></div>
+              <div class="mk-filters"><label class="sr-only" for="mk-lab-symbol">Symbol</label><input id="mk-lab-symbol" list="mk-symbols" placeholder="Symbol" maxlength="20"><datalist id="mk-symbols"></datalist>
+              <label class="sr-only" for="mk-lab-range">Range</label><select id="mk-lab-range"><option value="63">3 months</option><option value="126" selected>6 months</option><option value="252">1 year</option><option value="504">2 years</option></select>
+              <button type="button" class="button button-quiet" id="mk-lab-load">Load</button>
+              <label class="button button-quiet mk-file">Import price CSV<input id="mk-lab-csv" type="file" accept=".csv,.txt,text/csv" hidden></label></div></div>
+            <div class="chart-wrap rv-chart"><svg id="mk-lab-chart" viewBox="0 0 700 440" role="img" aria-label="Price, volume and volatility chart"></svg></div>
+            <div class="chart-legend"><span class="legend-line"></span> Fast SMA <span class="legend-line blue"></span> Slow SMA <span class="legend-line actual"></span> Your entry → exit</div>
+            <p class="rv-foot" id="mk-lab-info">Pick a symbol and press Load to chart it.</p>
+          </section>
+          <footer class="page-footer"><span>Data comes from public sources and may be delayed or incomplete</span><span>Not financial advice</span></footer>
         </section>
       </main>
     </div>
@@ -240,11 +372,60 @@
           <label class="field"><span>Realized P&amp;L override</span><div class="input-affix"><span>$</span><input id="pnl-override" name="pnlOverride" type="number" step="any" placeholder="Optional"></div></label>
           <label class="field"><span>Planned risk (optional)</span><div class="input-affix"><span>$</span><input id="risk" name="risk" type="number" min="0.000001" step="any" placeholder="Stop-loss amount"></div></label>
           <label class="field"><span>Setup / strategy</span><input id="setup" name="setup" maxlength="60" placeholder="e.g. Breakout"></label>
+          <div class="field-full rules-checklist hidden" id="rules-checklist"><span class="rules-title">Pre-trade rules (optional)</span><div id="rules-checklist-list"></div></div>
           <label class="field field-full"><span>Notes</span><textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="What did you notice? What would you do differently?"></textarea></label>
         </div>
         <div class="form-error" id="form-error" role="alert"></div>
         <div class="modal-actions"><button type="button" class="button button-quiet close-dialog">Cancel</button><button type="submit" class="button button-primary">Save trade</button></div>
       </form>
+    </dialog>
+
+
+    <dialog id="review-dialog" class="modal review-modal">
+      <div class="modal-heading">
+        <div><div class="eyebrow">TRADE REVIEW</div><h2 id="review-title"></h2></div>
+        <div class="review-head-right"><strong id="review-result"></strong><button type="button" class="icon-button close-dialog" aria-label="Close dialog">×</button></div>
+      </div>
+      <div id="review-body"></div>
+      <input id="review-csv" type="file" accept=".csv,.txt,text/csv" hidden>
+    </dialog>
+
+    <dialog id="account-dialog" class="modal">
+      <div class="modal-heading">
+        <div><div class="eyebrow">ACCOUNTS</div><h2>Trading accounts</h2></div>
+        <button type="button" class="icon-button close-dialog" aria-label="Close dialog">×</button>
+      </div>
+      <p class="modal-intro">Each account keeps its own trades, calendar, quant stats and account size. Your Playbook, theme and downloaded market data are shared.</p>
+      <ul class="account-list" id="account-list"></ul>
+      <h3 class="rv-h">Edit this account</h3>
+      <div class="form-grid account-form">
+        <label class="field"><span>Name</span><input id="account-name" maxlength="40" autocomplete="off"></label>
+        <label class="field"><span>Account size</span><div class="input-affix"><span>$</span><input id="account-size" type="number" min="0" step="any" placeholder="Optional"></div></label>
+      </div>
+      <p class="form-error" id="account-error" role="alert"></p>
+      <div class="modal-actions account-actions"><button type="button" class="button button-quiet" id="account-delete">Delete account…</button><button type="button" class="button button-primary" id="account-save">Save changes</button></div>
+      <div class="account-delete-box hidden" id="account-delete-box">
+        <p>This permanently deletes <strong id="account-delete-name"></strong> and its <span id="account-delete-count"></span> trades from this device. Type the account name to confirm.</p>
+        <div class="pb-add"><input id="account-delete-confirm" autocomplete="off" aria-label="Type the account name to confirm"><button type="button" class="button button-danger" id="account-delete-go" disabled>Delete</button></div>
+      </div>
+      <h3 class="rv-h">Add an account</h3>
+      <div class="pb-add"><input id="account-new-name" maxlength="40" autocomplete="off" placeholder="e.g. Prop firm 100k, Demo, Cent account"><button type="button" class="button button-primary" id="account-create">Create &amp; switch</button></div>
+    </dialog>
+
+    <dialog id="clear-dialog" class="modal">
+      <div class="modal-heading">
+        <div><div class="eyebrow">START FRESH</div><h2 id="clear-title">Clear the journal?</h2></div>
+        <button type="button" class="icon-button close-dialog" aria-label="Close dialog">×</button>
+      </div>
+      <p class="modal-intro" id="clear-intro">This permanently removes the following from this account:</p>
+      <ul class="clear-summary" id="clear-summary"></ul>
+      <div class="clear-options">
+        <label class="clear-option"><input type="checkbox" id="clear-backup"> <span>Download a backup CSV of my trades first (rule checks are not included in the CSV)</span></label>
+        <label class="clear-option"><input type="checkbox" id="clear-cache"> <span id="clear-cache-label"></span></label>
+        <label class="clear-option"><input type="checkbox" id="clear-playbook"> <span>Also reset the Playbook (strategy notes, rules, mental notes and settings). The Playbook is shared by all accounts.</span></label>
+      </div>
+      <label class="field"><span>Type <b>CLEAR</b> to confirm</span><input id="clear-confirm" autocomplete="off" placeholder="CLEAR"></label>
+      <div class="modal-actions"><button type="button" class="button button-quiet close-dialog">Cancel</button><button type="button" class="button button-danger" id="clear-go" disabled>Clear journal</button></div>
     </dialog>
 
     <dialog id="import-dialog" class="modal import-modal">
@@ -266,7 +447,13 @@
       <div class="modal-actions import-actions"><button type="button" class="button button-quiet close-dialog">Cancel</button><button type="button" id="confirm-import" class="button button-primary" disabled>Import trades</button></div>
     </dialog>
     <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="accounts.js"></script>
     <script src="quant.js"></script>
+    <script src="market.js"></script>
     <script src="app.js"></script>
+    <script src="calendar.js"></script>
+    <script src="playbook.js"></script>
+    <script src="insights.js"></script>
+    <script src="tools.js"></script>
   </body>
 </html>

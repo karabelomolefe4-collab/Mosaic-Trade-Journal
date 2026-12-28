@@ -231,5 +231,5 @@
     };
   }
 
-  return { analyze, monteCarlo, equityAndDrawdown, streaks, percentile, mean, stdev, normalCdf, tCritical95, MIN_SAMPLE };
+  return { analyze, groupStats, monteCarlo, equityAndDrawdown, streaks, percentile, mean, stdev, normalCdf, tCritical95, MIN_SAMPLE };
 });

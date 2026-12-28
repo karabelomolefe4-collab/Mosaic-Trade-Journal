@@ -4,7 +4,7 @@ Mosaic is a local-first trade journal. In a modern browser, open `index.html`; o
 
 ## Build the Windows installer
 
-Run `npm install` once, then `npm run dist`. The installer is written to `dist/Mosaic-Trade-Journal-Setup-1.2.0.exe`. To release an update, increment the version in `package.json`, rebuild, and run the new installer over the existing installation. Journal data stays in the app's local storage; export a CSV before updating as a backup. The installed app stores its journal separately from the browser version; import or export a CSV to move trades between them.
+Run `npm install` once, then `npm run dist`. The installer is written to `dist/Mosaic-Trade-Journal-Setup-1.4.1.exe`. To release an update, increment the version in `package.json`, rebuild, and run the new installer over the existing installation. Journal data stays in the app's local storage; export a CSV before updating as a backup. The installed app stores its journal separately from the browser version; import or export a CSV to move trades between them.
 
 ## CSV import
 
@@ -40,4 +40,10 @@ The Monte Carlo assumes trades are independent and that the future looks like yo
 
 ## GitHub builds
 
-`.github/workflows/build.yml` builds the Windows installer on every push to `main`, on pull requests and by hand (Actions tab, Run workflow). Download the installer from the run's **Artifacts**. Pushing a tag such as `v1.2.0` also attaches the installer to a GitHub Release.
+`.github/workflows/build.yml` builds the Windows installer on every push to `main`, on pull requests and by hand (Actions tab, Run workflow). Download the installer from the run's **Artifacts**. Pushing a tag such as `v1.4.1` also attaches the installer to a GitHub Release.
+
+## Accounts, calendar, playbook and market review
+
+Mosaic 1.4.1 adds separate trading accounts, a monthly P&L calendar, pre-trade rules and discipline reporting, and a Market review workspace. The Market tab can fetch Yahoo Finance or Binance candles in the desktop app, import MT5/generic candle CSVs, overlay SMA and ATR indicators, and review a trade against the market context visible at its date.
+
+The desktop app uses a restricted HTTPS bridge for live market data. Browser mode can still import candles from CSV, but direct live requests are blocked by browser CORS rules.
