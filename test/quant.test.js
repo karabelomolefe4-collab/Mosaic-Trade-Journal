@@ -35,6 +35,13 @@ assert.equal(a.pValue, null);                     // n < 30
 close(Q.normalCdf(0), 0.5, 1e-7); close(Q.normalCdf(1.96), 0.975, 1e-3);
 // weekday grouping: 2026-03-01 is a Sunday
 assert.equal(a.byWeekday.find(g => g.label === "Sun").count, 1);
+const surface = Q.volumeSurface([
+  { date: "2026-03-01", entry: 100, exit: 105, quantity: 2 },
+  { date: "2026-03-02", entry: 102, exit: 107, quantity: 4 },
+  { date: "2026-03-03", entry: 99, exit: 104, quantity: 3 }
+]);
+assert.ok(surface);
+assert.equal(surface.cells.flat().reduce((sum, value) => sum + value, 0), 9);
 
 // Monte Carlo: deterministic and sane
 const m1 = Q.monteCarlo([100, -50, 100, -50, -50, 100]), m2 = Q.monteCarlo([100, -50, 100, -50, -50, 100]);

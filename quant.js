@@ -131,6 +131,31 @@
     return result;
   }
 
+  function volumeSurface(records, options = {}) {
+    const buckets = Math.max(6, Math.min(Number(options.buckets) || 14, 24));
+    const priceBins = Math.max(6, Math.min(Number(options.priceBins) || 12, 24));
+    const values = records.filter(record => Number.isFinite(record.entry) && Number.isFinite(record.quantity) && record.quantity > 0);
+    if (!values.length) return null;
+    const prices = values.map(record => (Number(record.entry) + Number(record.exit)) / 2);
+    const minPrice = Math.min(...prices), maxPrice = Math.max(...prices);
+    const span = maxPrice - minPrice || 1;
+    const dates = values.map(record => record.date).sort();
+    const minDate = dates[0], maxDate = dates[dates.length - 1];
+    const minTime = Date.parse(`${minDate}T12:00:00`);
+    const maxTime = Date.parse(`${maxDate}T12:00:00`);
+    const timeSpan = maxTime - minTime || 864e5;
+    const cells = Array.from({ length: buckets }, () => Array(priceBins).fill(0));
+    values.forEach(record => {
+      const price = (Number(record.entry) + Number(record.exit)) / 2;
+      const time = Date.parse(`${record.date}T12:00:00`);
+      const column = Math.min(buckets - 1, Math.max(0, Math.floor(((time - minTime) / timeSpan) * buckets)));
+      const row = Math.min(priceBins - 1, Math.max(0, Math.floor(((price - minPrice) / span) * priceBins)));
+      cells[column][row] += Number(record.quantity);
+    });
+    const peak = Math.max(1, ...cells.flat());
+    return { buckets, priceBins, minPrice, maxPrice, minDate, maxDate, peak, cells };
+  }
+
   /* Bootstrap Monte Carlo: resample the trade P&Ls with replacement, keeping the
    * same number of trades, and look at the spread of outcomes. Seeded so the
    * numbers are stable between renders. This assumes trades are independent and
@@ -231,5 +256,5 @@
     };
   }
 
-  return { analyze, groupStats, monteCarlo, equityAndDrawdown, streaks, percentile, mean, stdev, normalCdf, tCritical95, MIN_SAMPLE };
+  return { analyze, groupStats, monteCarlo, equityAndDrawdown, streaks, percentile, volumeSurface, mean, stdev, normalCdf, tCritical95, MIN_SAMPLE };
 });

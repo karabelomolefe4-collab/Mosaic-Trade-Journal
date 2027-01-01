@@ -4,7 +4,7 @@ Mosaic is a local-first trade journal. In a modern browser, open `index.html`; o
 
 ## Build the Windows installer
 
-Run `npm install` once, then `npm run dist`. The installer is written to `dist/Mosaic-Trade-Journal-Setup-1.4.1.exe`. To release an update, increment the version in `package.json`, rebuild, and run the new installer over the existing installation. Journal data stays in the app's local storage; export a CSV before updating as a backup. The installed app stores its journal separately from the browser version; import or export a CSV to move trades between them.
+Run `npm install` once, then `npm run dist`. The installer is written to `dist/Mosaic-Trade-Journal-Setup-1.5.0.exe`. To release an update, increment the version in `package.json`, rebuild, and run the new installer over the existing installation. Journal data stays in the app's local storage; export a CSV before updating as a backup. The installed app stores its journal separately from the browser version; import or export a CSV to move trades between them.
 
 ## CSV import
 
@@ -34,16 +34,34 @@ The **Quant** tab turns the journal into a small research desk. Everything is co
 - **Drawdown:** underwater curve, current drawdown, and the longest stretch without a new equity high.
 - **Distribution and streaks:** P&L histogram, longest win/loss streaks, standard deviation.
 - **Segments:** expectancy by weekday, direction and symbol.
+- **Volume surface:** a fully colored trade-volume heatmap across date buckets and entry/exit price ranges.
 - **R-multiples and SQN:** add the optional **Planned risk** (your stop-loss amount in $) to a trade, or a `risk` column in your CSV. Trades with a risk value contribute R-multiples and the System Quality Number.
 
 The Monte Carlo assumes trades are independent and that the future looks like your sample. It is a sanity check on variance, not a forecast.
 
 ## GitHub builds
 
-`.github/workflows/build.yml` builds the Windows installer on every push to `main`, on pull requests and by hand (Actions tab, Run workflow). Download the installer from the run's **Artifacts**. Pushing a tag such as `v1.4.1` also attaches the installer to a GitHub Release.
+`.github/workflows/build.yml` builds the Windows installer on every push to `main`, on pull requests and by hand (Actions tab, Run workflow). Download the installer from the run's **Artifacts**. Pushing a tag such as `v1.5.0` also attaches the installer to a GitHub Release.
 
 ## Accounts, calendar, playbook and market review
 
 Mosaic 1.4.1 adds separate trading accounts, a monthly P&L calendar, pre-trade rules and discipline reporting, and a Market review workspace. The Market tab can fetch Yahoo Finance or Binance candles in the desktop app, import MT5/generic candle CSVs, overlay SMA and ATR indicators, and review a trade against the market context visible at its date.
 
 The desktop app uses a restricted HTTPS bridge for live market data. Browser mode can still import candles from CSV, but direct live requests are blocked by browser CORS rules.
+
+## Backtesting
+
+The Backtest view accepts OHLC historical CSV files with `Date`, `Open`, `High`, `Low`, `Close`, and optional `Volume` columns. It runs a deterministic SMA crossover rule with configurable starting cash, quantity, commission, slippage, stop loss and take profit. The result includes final cash, return, win rate, profit factor, maximum drawdown, equity curve and simulated trades.
+
+The implementation is original and dependency-light. Its workflow is inspired by open-source historical backtesting projects such as [kernc/backtesting.py](https://github.com/kernc/backtesting.py) and [mementum/backtrader](https://github.com/mementum/backtrader), adapted for browser and Electron use.
+
+## Trading account connections
+
+The Connections view supports read-only local export or bridge files for TradingView, MetaTrader 4 and MetaTrader 5.
+
+- **TradingView:** completed Trade History or a bridge CSV is watched as a local file in the desktop app.
+- **MetaTrader 4/5:** the broker terminal or a local expert advisor should export closed-deal rows to CSV/JSON in a watched folder.
+- **On the fly:** the desktop app polls the chosen file every 1.5 seconds and merges new trades automatically.
+- **Safety:** Mosaic never asks for broker passwords or private API credentials and never places, changes or closes orders.
+
+Local bridge patterns were informed by open-source MetaTrader export and TradingView webhook projects. The implementation is intentionally read-only and uses the app's existing deduplicated CSV trade parser.

@@ -30,9 +30,11 @@
           <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
           <button class="nav-link" data-view="trades"><span class="nav-icon">▤</span>Trades <span class="nav-count" id="nav-trade-count">0</span></button>
           <button class="nav-link" data-view="quant"><span class="nav-icon">∑</span>Quant</button>
+          <button class="nav-link" data-view="backtest"><span class="nav-icon">⌁</span>Backtest</button>
           <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
           <button class="nav-link" data-view="playbook"><span class="nav-icon">✓</span>Playbook</button>
           <button class="nav-link" data-view="market"><span class="nav-icon">◉</span>Market</button>
+          <button class="nav-link" data-view="connections"><span class="nav-icon">⇄</span>Connections</button>
         </nav>
 
         <div class="sidebar-bottom">
@@ -232,6 +234,14 @@
               </section>
             </div>
 
+            <section class="panel quant-panel volume-panel">
+              <div class="panel-heading"><div><h2>Volume surface</h2><p>Trade quantity concentrated across date and entry/exit price ranges</p></div><span class="chart-period" id="volume-surface-summary"></span></div>
+              <div class="volume-surface-wrap">
+                <div id="volume-surface" class="volume-surface-copy"></div>
+                <svg id="volume-surface-chart" viewBox="0 0 720 280" role="img" aria-label="Colored trade volume surface"></svg>
+              </div>
+            </section>
+
             <section class="panel quant-panel">
               <div class="panel-heading"><div><h2>Market context</h2><p>How your results change with trend, volatility and volume</p></div><button type="button" class="button button-quiet" id="quant-context-run">Analyse with market data</button></div>
               <p class="quant-context-status" id="quant-context-status">Press the button to match your trades with price data.</p>
@@ -239,6 +249,46 @@
             </section>
           </div>
           <footer class="page-footer"><span>Quant analysis is descriptive, not a forecast</span><span>Based on closed trades in the selected period</span></footer>
+        </section>
+
+        <section class="page-view hidden" id="backtest-view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">HISTORICAL BACKTEST</div>
+              <h1>Test a strategy</h1>
+              <p class="page-subtitle">Import OHLC historical data, choose a simple rule, and review the simulated result.</p>
+            </div>
+            <label class="button button-quiet bt-file-button">Import OHLC CSV<input id="bt-file" type="file" accept=".csv,text/csv" hidden></label>
+          </div>
+          <div class="stat-grid" id="bt-stats"></div>
+          <div class="quant-grid">
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Strategy settings</h2><p>Deterministic single-position backtest</p></div></div>
+              <div class="form-grid bt-settings">
+                <label class="field"><span>Symbol</span><input id="bt-symbol" maxlength="20" value="BACKTEST"></label>
+                <label class="field"><span>Strategy</span><select id="bt-strategy"><option value="sma-cross">Fast / slow SMA crossover</option></select></label>
+                <label class="field"><span>Fast SMA</span><input id="bt-fast" type="number" min="2" max="400" step="1" value="20"></label>
+                <label class="field"><span>Slow SMA</span><input id="bt-slow" type="number" min="3" max="400" step="1" value="50"></label>
+                <label class="field"><span>Starting cash</span><div class="input-affix"><span>$</span><input id="bt-cash" type="number" min="1" step="any" value="10000"></div></label>
+                <label class="field"><span>Fixed quantity</span><input id="bt-qty" type="number" min="0.000001" step="any" value="1"></label>
+                <label class="field"><span>Commission (%)</span><input id="bt-commission" type="number" min="0" step="any" value="0"></label>
+                <label class="field"><span>Slippage (%)</span><input id="bt-slippage" type="number" min="0" step="any" value="0"></label>
+                <label class="field"><span>Stop loss (%)</span><input id="bt-stop" type="number" min="0" step="any" value="0"></label>
+                <label class="field"><span>Take profit (%)</span><input id="bt-target" type="number" min="0" step="any" value="0"></label>
+              </div>
+              <div class="modal-actions"><button type="button" class="button button-primary" id="bt-run" disabled>Run backtest</button></div>
+            </section>
+            <section class="panel quant-panel">
+              <div class="panel-heading"><div><h2>Equity curve</h2><p>Simulated account equity</p></div><span class="chart-period" id="bt-status">WAITING</span></div>
+              <div class="chart-wrap quant-chart"><svg id="bt-chart" viewBox="0 0 720 280" role="img" aria-label="Backtest equity curve"></svg></div>
+              <p class="quant-verdict" id="bt-note">Import an OHLC CSV to begin. Use Date, Open, High, Low, Close and optional Volume headers.</p>
+            </section>
+          </div>
+          <section class="panel quant-panel">
+            <div class="panel-heading"><div><h2>Simulated trades</h2><p>Entry and exit results from the selected rule</p></div></div>
+            <div id="bt-trades"></div>
+          </section>
+          <footer class="page-footer"><span>Backtests use the historical data you provide</span><span>Not a forecast or financial advice</span></footer>
         </section>
 
         <section class="page-view hidden" id="calendar-view">
@@ -351,6 +401,27 @@
           </section>
           <footer class="page-footer"><span>Data comes from public sources and may be delayed or incomplete</span><span>Not financial advice</span></footer>
         </section>
+
+        <section class="page-view hidden" id="connections-view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">ACCOUNT LINKS</div>
+              <h1>Trading connections</h1>
+              <p class="page-subtitle">Link a local export or bridge file for automatic trade sync. Mosaic never asks for broker passwords.</p>
+            </div>
+            <button type="button" class="button button-primary" id="connections-add">Add connection</button>
+          </div>
+          <div class="connection-grid" id="connections-grid"></div>
+          <section class="panel quant-panel">
+            <div class="panel-heading"><div><h2>How local linking works</h2><p>Read-only export or bridge sync, without direct order placement</p></div></div>
+            <div class="connection-guide">
+              <article><span>1</span><div><strong>TradingView</strong><p>Export Trade History or a webhook bridge CSV. Select the file once; Mosaic watches it in the desktop app and merges new round trips.</p></div></article>
+              <article><span>2</span><div><strong>MetaTrader 4</strong><p>Install an account-history exporter that writes closed-deal rows to a CSV file in a local folder Mosaic can watch.</p></div></article>
+              <article><span>3</span><div><strong>MetaTrader 5</strong><p>Export history deals to CSV or JSON from an expert advisor/terminal bridge. Mosaic imports new deals without opening or closing orders.</p></div></article>
+            </div>
+          </section>
+          <footer class="page-footer"><span>Read-only sync</span><span>No credentials stored</span></footer>
+        </section>
       </main>
     </div>
 
@@ -388,6 +459,21 @@
       </div>
       <div id="review-body"></div>
       <input id="review-csv" type="file" accept=".csv,.txt,text/csv" hidden>
+    </dialog>
+
+    <dialog id="connection-dialog" class="modal">
+      <div class="modal-heading">
+        <div><div class="eyebrow">LOCAL ACCOUNT LINK</div><h2>Add connection</h2></div>
+        <button type="button" class="icon-button close-dialog" aria-label="Close dialog">×</button>
+      </div>
+      <p class="modal-intro">Choose a provider and a local export/bridge file. Mosaic reads new completed trades only; it cannot place, modify or close orders.</p>
+      <div class="form-grid">
+        <label class="field"><span>Provider</span><select id="connection-provider"><option value="TradingView">TradingView</option><option value="MT4">MetaTrader 4</option><option value="MT5">MetaTrader 5</option></select></label>
+        <label class="field"><span>Account label</span><input id="connection-name" maxlength="40" placeholder="e.g. TV Paper, FTMO, Live 01"></label>
+        <label class="field field-full"><span>Bridge or export file</span><input id="connection-file" type="file" accept=".csv,.txt,.json,text/csv,application/json"></label>
+      </div>
+      <p class="form-error" id="connection-error" role="alert"></p>
+      <div class="modal-actions"><button type="button" class="button button-quiet close-dialog">Cancel</button><button type="button" class="button button-primary" id="connection-save">Save &amp; sync</button></div>
     </dialog>
 
     <dialog id="account-dialog" class="modal">
@@ -448,6 +534,8 @@
     </dialog>
     <div class="toast-region" id="toast-region" aria-live="polite"></div>
     <script src="accounts.js"></script>
+    <script src="backtest.js"></script>
+    <script src="connections.js"></script>
     <script src="quant.js"></script>
     <script src="market.js"></script>
     <script src="app.js"></script>

@@ -8,7 +8,7 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const hooks = {};
   const viewHooks = {};
-  const VIEW_TITLES = { overview: "Overview", trades: "Trades", quant: "Quant", calendar: "Calendar", playbook: "Playbook", market: "Market" };
+  const VIEW_TITLES = { overview: "Overview", trades: "Trades", quant: "Quant", backtest: "Backtest", calendar: "Calendar", playbook: "Playbook", market: "Market", connections: "Connections" };
   const state = {
     trades: loadTrades(),
     importRows: [],
@@ -386,6 +386,54 @@
       <p class="quant-verdict">${escapeHtml(verdict)}</p>`;
   }
 
+  function drawVolumeSurface(surfaceRecords) {
+    const surface = window.MosaicQuant.volumeSurface(surfaceRecords);
+    const host = $("#volume-surface");
+    if (!surface) {
+      host.innerHTML = `<div class="volume-empty">Add entry/exit prices and quantity to build the volume surface.</div>`;
+      return;
+    }
+    const width = 720, height = 280, left = 52, right = 710, top = 12, bottom = 232;
+    const svg = $("#volume-surface-chart");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.innerHTML = "";
+    const ns = "http://www.w3.org/2000/svg";
+    const color = ratio => {
+      if (ratio <= 0.15) return "#2c3834";
+      if (ratio <= 0.35) return "#46584d";
+      if (ratio <= 0.55) return "#72846f";
+      if (ratio <= 0.75) return "#b09a70";
+      return "#c4a47b";
+    };
+    const colWidth = (right - left) / surface.buckets;
+    const rowHeight = (bottom - top) / surface.priceBins;
+    for (let column = 0; column < surface.buckets; column++) {
+      for (let row = 0; row < surface.priceBins; row++) {
+        const rect = document.createElementNS(ns, "rect");
+        const volume = surface.cells[column][row];
+        rect.setAttribute("x", left + column * colWidth + 1);
+        rect.setAttribute("y", bottom - (row + 1) * rowHeight + 1);
+        rect.setAttribute("width", Math.max(1, colWidth - 2));
+        rect.setAttribute("height", Math.max(1, rowHeight - 2));
+        rect.setAttribute("rx", 2);
+        rect.setAttribute("fill", volume ? color(volume / surface.peak) : "#171717");
+        rect.setAttribute("opacity", volume ? ".92" : ".45");
+        svg.appendChild(rect);
+      }
+    }
+    const addText = (x, y, text, anchor = "middle") => {
+      const label = document.createElementNS(ns, "text");
+      label.setAttribute("x", x); label.setAttribute("y", y); label.setAttribute("fill", "#8a8a8a");
+      label.setAttribute("font-size", 9); label.setAttribute("font-family", "Segoe UI, Arial, sans-serif");
+      label.setAttribute("text-anchor", anchor); label.textContent = text; svg.appendChild(label);
+    };
+    addText(left, height - 13, surface.minDate, "start");
+    addText(right, height - 13, surface.maxDate, "end");
+    addText(left - 8, top + 3, money(surface.maxPrice), "end");
+    addText(left - 8, bottom + 3, money(surface.minPrice), "end");
+    $("#volume-surface-summary").textContent = `${surface.buckets} time buckets · ${surface.priceBins} price bins · Peak ${surface.peak.toLocaleString()} units`;
+  }
+
   function segmentsMarkup(quant) {
     const section = (title, groups, limit) => groups.length ? `<tr class="seg-head"><td colspan="5">${title}</td></tr>${groups.slice(0, limit).map(group => `<tr class="${group.count < 5 ? "thin" : ""}"${group.count < 5 ? ' title="Fewer than 5 trades"' : ""}>
         <td>${escapeHtml(group.label)}</td><td>${group.count}</td><td>${pct(group.winRate)}</td>
@@ -402,7 +450,8 @@
     const trades = getPeriodTrades($("#quant-period-select")).sort((a, b) => a.date.localeCompare(b.date));
     const records = trades.map(trade => ({
       date: trade.date, pnl: pnl(trade), risk: Number(trade.risk),
-      symbol: trade.symbol.toUpperCase(), side: trade.side, setup: trade.setup || ""
+      symbol: trade.symbol.toUpperCase(), side: trade.side, setup: trade.setup || "",
+      entry: Number(trade.entry), exit: Number(trade.exit), quantity: Number(trade.quantity)
     }));
     const quant = window.MosaicQuant.analyze(records);
     $("#quant-empty").classList.toggle("hidden", Boolean(quant));
@@ -453,6 +502,7 @@
       ["Std dev per trade", money(quant.stdev)]
     ]);
     $("#quant-segments").innerHTML = segmentsMarkup(quant);
+    drawVolumeSurface(records);
   }
 
   function updateTrades() {
@@ -1056,7 +1106,19 @@
     return saved;
   }
 
+  function mergeBridgeTrades(trades) {
+    if (!Array.isArray(trades) || !trades.length) return { accepted: 0, duplicates: 0 };
+    const { accepted, duplicates } = deduplicateImportedTrades(trades);
+    if (accepted.length) {
+      state.trades.push(...accepted);
+      persist();
+      render();
+    }
+    showToast(`${accepted.length} new ${accepted.length === 1 ? "trade" : "trades"} synced${duplicates ? ` · ${duplicates} duplicate${duplicates === 1 ? "" : "s"} skipped` : ""}.`);
+    return { accepted: accepted.length, duplicates };
+  }
+
   viewHooks.quant = updateQuant;
-  window.MosaicApp = { state, hooks, viewHooks, pnl, money, escapeHtml, shortDate, $, $$, persist, render, setView, reloadTrades, showToast, tableMarkup, downloadCsv, clearTrades, isValidTrade };
+  window.MosaicApp = { state, hooks, viewHooks, pnl, money, escapeHtml, shortDate, $, $$, persist, render, setView, reloadTrades, showToast, tableMarkup, downloadCsv, clearTrades, mergeBridgeTrades, isValidTrade };
   render();
 })();
